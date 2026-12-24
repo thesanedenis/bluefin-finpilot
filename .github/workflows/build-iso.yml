@@ -39,7 +39,7 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - name: Checkout
@@ -52,7 +52,7 @@ jobs:
           # loopback and the nodev mountopt break osbuild's nested /dev mounts.
           storage-backend: remove-software
           native-overlay: "false"
-          update-podman: "true"
+          update-podman: "false"
 
       - name: Determine build parameters
         id: params
