@@ -33,6 +33,10 @@ permissions:
   contents: read
   packages: read
 
+env:
+  # Bootc Image Builder, pinned to match the Justfile's `bib_image`.
+  BIB_IMAGE: ghcr.io/osbuild/bootc-image-builder:latest@sha256:734549504a6dc493518a4f7441fcd61b86ac8289be6eba75e791431027d467b7
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -47,7 +51,6 @@ jobs:
           storage-backend: btrfs
           native-overlay: "true"
           update-podman: "true"
-          install-tools: '["just"]'
 
       - name: Determine build parameters
         id: params
@@ -74,16 +77,33 @@ jobs:
           ARTIFACT_TYPE: ${{ steps.params.outputs.type }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # GitHub runners' sudo preserves XDG_RUNTIME_DIR, which makes rootful
+          # podman drop crun state into the user runtime dir and breaks the
+          # nested mounts bootc-image-builder needs. Scrub it on every call.
+          sudo_podman() { sudo env -u XDG_RUNTIME_DIR podman "$@"; }
+
+          IMAGE="ghcr.io/${{ github.repository }}:${IMAGE_TAG}"
+          case "${ARTIFACT_TYPE}" in
+            iso)   CONFIG="iso/iso.toml" ;;
+            qcow2) CONFIG="iso/disk.toml" ;;
+            raw)   CONFIG="iso/disk.toml" ;;
+          esac
+
           # Public images need no auth; logging in keeps this working if the
           # package is ever made private again.
-          printf '%s' "${GITHUB_TOKEN}" | sudo podman login ghcr.io \
+          printf '%s' "${GITHUB_TOKEN}" | sudo_podman login ghcr.io \
             -u "${{ github.actor }}" --password-stdin
-          # setup-runner installs `just` to ~/.cargo/bin, outside sudo's
-          # secure_path. The build-* recipes re-invoke `just` internally, so
-          # expose it on the secure path or the recipe fails to find it.
-          sudo ln -sf "$(command -v just)" /usr/local/bin/just
-          sudo just "build-${ARTIFACT_TYPE}" \
-            "ghcr.io/${{ github.repository }}" "${IMAGE_TAG}"
+
+          sudo_podman pull "${IMAGE}"
+          mkdir -p output
+          sudo_podman run --rm --privileged \
+            -v "$PWD/${CONFIG}:/config.toml:ro" \
+            -v "$PWD/output:/output" \
+            -v /var/lib/containers/storage:/var/lib/containers/storage \
+            "${BIB_IMAGE}" \
+            --type "${ARTIFACT_TYPE}" --use-librepo=True --rootfs=btrfs \
+            "${IMAGE}"
+          sudo chown -R "$(id -u):$(id -g)" output
 
       - name: Upload artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
