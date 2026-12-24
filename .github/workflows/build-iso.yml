@@ -1,0 +1,102 @@
+---
+name: Build Install ISO
+
+# Build a bootable ISO (or qcow2/raw disk) from the published container image,
+# on demand or when a release tag (v*) is pushed. The artifact is retained so it
+# can be downloaded and installed.
+#
+# The container image itself is built and pushed by build-image.yml on every
+# push to main. This workflow only converts that image into a bootable artifact
+# with Bootc Image Builder; it never rebuilds the image.
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'Image tag to build from (default: stable-testing; use "stable" for a production release)'
+        required: false
+        default: 'stable-testing'
+      artifact_type:
+        description: 'Artifact type to produce'
+        required: false
+        default: 'iso'
+        type: choice
+        options:
+          - iso
+          - qcow2
+          - raw
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup runner
+        uses: projectbluefin/actions/bootc-build/setup-runner@9a8faac56515bf8a528472724b3de07724c36959 # v1
+        with:
+          storage-backend: btrfs
+          native-overlay: "true"
+          update-podman: "true"
+          install-tools: '["just"]'
+
+      - name: Determine build parameters
+        id: params
+        shell: bash
+        run: |
+          IMAGE_TAG="${{ inputs.image_tag }}"
+          [[ -z "${IMAGE_TAG}" ]] && IMAGE_TAG="stable-testing"
+          ARTIFACT_TYPE="${{ inputs.artifact_type }}"
+          [[ -z "${ARTIFACT_TYPE}" ]] && ARTIFACT_TYPE="iso"
+          # Name the artifact for the release on a tag push, else for the image tag.
+          if [[ "${{ github.event_name }}" == "push" ]]; then
+            NAME="${{ github.ref_name }}"
+          else
+            NAME="${IMAGE_TAG//\//-}"
+          fi
+          echo "tag=${IMAGE_TAG}" >> "${GITHUB_OUTPUT}"
+          echo "type=${ARTIFACT_TYPE}" >> "${GITHUB_OUTPUT}"
+          echo "name=${NAME}" >> "${GITHUB_OUTPUT}"
+
+      - name: Build bootable artifact
+        shell: bash
+        env:
+          IMAGE_TAG: ${{ steps.params.outputs.tag }}
+          ARTIFACT_TYPE: ${{ steps.params.outputs.type }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Public images need no auth; logging in keeps this working if the
+          # package is ever made private again.
+          printf '%s' "${GITHUB_TOKEN}" | sudo podman login ghcr.io \
+            -u "${{ github.actor }}" --password-stdin
+          sudo -E "$(command -v just)" "build-${ARTIFACT_TYPE}" \
+            "ghcr.io/${{ github.repository }}" "${IMAGE_TAG}"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: "${{ steps.params.outputs.type }}-${{ steps.params.outputs.name }}"
+          path: output/**
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Attach to release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          files=$(find output -type f \( -name '*.iso' -o -name '*.qcow2' -o -name '*.raw' \) -print)
+          if [[ -n "${files}" ]]; then
+            gh release upload "${{ github.ref_name }}" ${files} --clobber \
+              || echo "No release for ${{ github.ref_name }}; the run artifact is still available."
+          fi
