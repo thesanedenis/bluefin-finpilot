@@ -48,8 +48,10 @@ jobs:
       - name: Setup runner
         uses: projectbluefin/actions/bootc-build/setup-runner@9a8faac56515bf8a528472724b3de07724c36959 # v1
         with:
-          storage-backend: btrfs
-          native-overlay: "true"
+          # Bootc Image Builder needs plain rootful overlay storage: the btrfs
+          # loopback and the nodev mountopt break osbuild's nested /dev mounts.
+          storage-backend: remove-software
+          native-overlay: "false"
           update-podman: "true"
 
       - name: Determine build parameters
