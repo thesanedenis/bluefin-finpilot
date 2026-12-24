@@ -45,6 +45,7 @@ setup() {
 	sed \
 		-e "s#/ctx/#${CTX}/#g" \
 		-e "s#/usr/share/#${SANDBOX}/usr/share/#g" \
+		-e "s#/usr/libexec/#${SANDBOX}/usr/libexec/#g" \
 		-e "s#/etc/skel#${SANDBOX}/etc/skel#g" \
 		-e "s#/etc/flatpak#${SANDBOX}/etc/flatpak#g" \
 		"${OVERLAY_SRC}" >"${SCRIPT}"
@@ -253,7 +254,7 @@ teardown() {
 	[ "$status" -eq 0 ]
 
 	mapfile -t calls <"${SYSTEMCTL_LOG}"
-	[ "${#calls[@]}" -eq 9 ]
+	[ "${#calls[@]}" -eq 10 ]
 	[ "${calls[0]}" = "enable brew-setup.service" ]
 	[ "${calls[1]}" = "enable brew-update.timer" ]
 	[ "${calls[2]}" = "enable brew-upgrade.timer" ]
@@ -263,6 +264,7 @@ teardown() {
 	[ "${calls[6]}" = "enable ublue-system-setup.service" ]
 	[ "${calls[7]}" = "--global enable ublue-user-setup.service" ]
 	[ "${calls[8]}" = "enable podman.socket" ]
+	[ "${calls[9]}" = "enable brew-custom-bundle.service" ]
 }
 
 @test "10-overlay: ships the Flathub remote descriptor once its hash matches the pin" {

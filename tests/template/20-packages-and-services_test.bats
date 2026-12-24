@@ -22,6 +22,7 @@ setup() {
 	DNF5_LOG="${TEST_ROOT}/logs/dnf5.log"
 	SYSTEMCTL_LOG="${TEST_ROOT}/logs/systemctl.log"
 	RSYNC_LOG="${TEST_ROOT}/logs/rsync.log"
+	GIT_LOG="${TEST_ROOT}/logs/git.log"
 
 	mkdir -p "${STUB_BIN}" "${TEST_ROOT}/logs" "${CTX}/build"
 
@@ -29,12 +30,16 @@ setup() {
 	# this suite too.
 	cp "${REPO_ROOT}/build/copr-helpers.sh" "${CTX}/build/copr-helpers.sh"
 
-	sed -e "s#/ctx/#${CTX}/#g" "${BUILD_SRC}" >"${SCRIPT}"
+	sed \
+		-e "s#/ctx/#${CTX}/#g" \
+		-e "s#/usr/share/#${TEST_ROOT}/usr/share/#g" \
+		-e "s#/etc/default/#${TEST_ROOT}/etc/default/#g" \
+		"${BUILD_SRC}" >"${SCRIPT}"
 
 	export PATH="${STUB_BIN}:${PATH}"
-	export DNF5_LOG SYSTEMCTL_LOG RSYNC_LOG
+	export DNF5_LOG SYSTEMCTL_LOG RSYNC_LOG GIT_LOG
 
-	for tool in dnf5 systemctl rsync; do
+	for tool in dnf5 systemctl rsync git; do
 		local log_var
 		log_var="$(printf '%s' "${tool}" | tr '[:lower:]' '[:upper:]')_LOG"
 		cat >"${STUB_BIN}/${tool}" <<EOF
@@ -70,6 +75,7 @@ teardown() {
 	[[ "$output" == *"::group:: Install Default Packages"* ]]
 	[[ "$output" == *"::group:: Install uupd"* ]]
 	[[ "$output" == *"::group:: Enable update services"* ]]
+	[[ "$output" == *"::group:: Install zsh and Oh My Zsh"* ]]
 	[[ "$output" == *"::endgroup::"* ]]
 }
 
@@ -88,10 +94,11 @@ teardown() {
 	[ "$status" -eq 0 ]
 
 	mapfile -t calls <"${DNF5_LOG}"
-	[ "${#calls[@]}" -eq 4 ]
+	[ "${#calls[@]}" -eq 5 ]
 	[ "${calls[1]}" = "-y copr enable ublue-os/packages" ]
 	[ "${calls[2]}" = "-y copr disable ublue-os/packages" ]
 	[ "${calls[3]}" = "-y install --enablerepo=copr:copr.fedorainfracloud.org:ublue-os:packages uupd" ]
+	[ "${calls[4]}" = "install -y zsh git" ]
 }
 
 @test "20-packages-and-services: enables the update timers" {
@@ -102,6 +109,17 @@ teardown() {
 	[ "${#calls[@]}" -eq 2 ]
 	[ "${calls[0]}" = "enable uupd.timer" ]
 	[ "${calls[1]}" = "enable uupd-resume.timer" ]
+}
+
+@test "20-packages-and-services: installs zsh, clones Oh My Zsh, and sets the default shell" {
+	mkdir -p "${TEST_ROOT}/etc/default"
+	printf 'SHELL=/bin/bash\n' >"${TEST_ROOT}/etc/default/useradd"
+
+	run bash "${SCRIPT}"
+	[ "$status" -eq 0 ]
+
+	grep -q 'ohmyzsh' "${GIT_LOG}"
+	grep -q 'SHELL=/usr/bin/zsh' "${TEST_ROOT}/etc/default/useradd"
 }
 
 @test "20-packages-and-services: performs no overlays or service enablement beyond its own" {
