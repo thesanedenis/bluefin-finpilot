@@ -1,0 +1,13 @@
+[Unit]
+Description=Install the custom Homebrew bundle on first boot
+After=brew-setup.service network-online.target
+Wants=network-online.target
+ConditionPathExists=/home/linuxbrew/.linuxbrew/bin/brew
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/brew-custom-bundle.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

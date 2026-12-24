@@ -26,7 +26,59 @@ Branch=stable
 [Flatpak Preinstall com.mattjakeman.ExtensionManager]
 Branch=stable
 
-# Add another by appending a section, for example:
-#
-# [Flatpak Preinstall io.github.flattool.Warehouse]
-# Branch=stable
+# Developer/operator desktop applications, derived from the bootc-bluefin
+# reference `flatpack.list`, filtered to Linux-packaged Flathub apps, and
+# verified against the Flathub appstream API.
+[Flatpak Preinstall org.audacityteam.Audacity]
+Branch=stable
+
+[Flatpak Preinstall com.brave.Browser]
+Branch=stable
+
+[Flatpak Preinstall com.calibre_ebook.calibre]
+Branch=stable
+
+[Flatpak Preinstall com.cherry_ai.CherryStudio]
+Branch=stable
+
+[Flatpak Preinstall com.discordapp.Discord]
+Branch=stable
+
+[Flatpak Preinstall com.jgraph.drawio.desktop]
+Branch=stable
+
+[Flatpak Preinstall org.freecad.FreeCAD]
+Branch=stable
+
+[Flatpak Preinstall com.google.Chrome]
+Branch=stable
+
+[Flatpak Preinstall org.keepassxc.KeePassXC]
+Branch=stable
+
+[Flatpak Preinstall org.kicad.KiCad]
+Branch=stable
+
+[Flatpak Preinstall com.orcaslicer.OrcaSlicer]
+Branch=stable
+
+[Flatpak Preinstall com.valvesoftware.Steam]
+Branch=stable
+
+[Flatpak Preinstall org.telegram.desktop]
+Branch=stable
+
+[Flatpak Preinstall com.transmissionbt.Transmission]
+Branch=stable
+
+[Flatpak Preinstall org.videolan.VLC]
+Branch=stable
+
+[Flatpak Preinstall org.virt_manager.virt-viewer]
+Branch=stable
+
+# Excluded from the source list (no Flathub package):
+#   JetBrains Toolbox -> not published on Flathub (Snap/AppImage/tarball only)
+#   balenaEtcher      -> not published on Flathub (requires admin/raw-device access)
+#   TIDAL             -> not published on Flathub
+#   SolidCraft        -> not published on Flathub

@@ -12,29 +12,40 @@ It is built to be driven by hand or by an agent.
 
 ## What Makes this Raptor Different?
 
-Here are the changes from [Base Image Name]. This image is based on
-[Bluefin/Bazzite/Aurora/etc] and includes these customizations:
+Here are the changes from the base image (Fedora Silverblue, GNOME). This image
+adds a developer/operator tool set and a zsh + Oh My Zsh shell environment.
 
 ### Added Packages (Build-time)
 
-- List the packages you install at build time
+- `zsh` — the default login shell
+- Oh My Zsh, cloned into the immutable `/usr/share/oh-my-zsh`
+- `git` — used at build time to clone Oh My Zsh
 
 ### Added Applications (Runtime)
 
-- **CLI tools (Homebrew)**: list them
-- **GUI apps (Flatpak)**: list them
+- **CLI tools (Homebrew)**: `argocd`, `helm`, `k9s`, `kubectl`, `kubectx`,
+  `kubie`, `talosctl`, `cosign`, `sops`, `opencode`, `uv`, `git-delta`, `gh`,
+  `lazygit`, `lazysql` — declared in `custom/brew/default.Brewfile` and installed
+  on first boot
+- **GUI apps (Flatpak)**: Audacity, Brave, calibre, Cherry Studio, Discord,
+  draw.io, FreeCAD, Google Chrome, KeePassXC, KiCad, OrcaSlicer, Steam,
+  Telegram, Transmission, VirtViewer, VLC — declared in
+  `custom/flatpaks/default.preinstall`
 
 ### Removed or Disabled
 
-- List anything removed from the base image
+- Nothing removed from the base image.
 
 ### Configuration Changes
 
-- Systemd services enabled or disabled
-- Desktop environment changes
-- Other notable modifications
+- `brew-custom-bundle.service` enabled — installs the declared Brewfile on first
+  boot (retrying on later boots if the network is unavailable)
+- zsh set as the default shell via `/etc/default/useradd`
+- A cleaned-up `.zshrc` seeded into `/etc/skel` (Oh My Zsh with theme `agnoster`,
+  `git` plugin, Homebrew and Kubernetes shell integration; no personal or
+  credential-specific aliases)
 
-_Last updated: [date]_
+_Last updated: 2026-12-23_
 
 > This section is what tells your users how your image differs from its base.
 > Update it whenever you add or remove a package, app, or service.

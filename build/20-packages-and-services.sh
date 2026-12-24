@@ -50,5 +50,24 @@ systemctl enable uupd-resume.timer
 
 echo "::endgroup::"
 
+echo "::group:: Install zsh and Oh My Zsh"
+
+# zsh is the default login shell; git is needed to clone Oh My Zsh below.
+dnf5 install -y zsh git
+
+# Oh My Zsh into the immutable /usr/share/oh-my-zsh. The clone is guarded so a
+# re-run of this phase is a no-op; updates arrive with the image.
+if [[ ! -d /usr/share/oh-my-zsh ]]; then
+    git clone --depth=1 https://github.com/ohmyzsh/ohmyzsh.git /usr/share/oh-my-zsh
+fi
+
+# zsh as the default shell for newly created users (the first user created by
+# the installer is seeded from this value).
+if [[ -f /etc/default/useradd ]]; then
+    sed -i 's|^SHELL=.*|SHELL=/usr/bin/zsh|' /etc/default/useradd
+fi
+
+echo "::endgroup::"
+
 # Restore default glob behavior
 shopt -u nullglob

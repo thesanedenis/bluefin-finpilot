@@ -152,6 +152,12 @@ systemctl --global enable ublue-user-setup.service
 # Rootless container management for the reference image.
 systemctl enable podman.socket
 
+# First-boot install of the custom Homebrew bundle (declared in
+# custom/files/usr/libexec/ and custom/files/usr/lib/systemd/system/).
+# The rsync above does not preserve the exec bit, so set it explicitly.
+chmod 0755 /usr/libexec/brew-custom-bundle.sh
+systemctl enable brew-custom-bundle.service
+
 echo "::endgroup::"
 
 shopt -u nullglob
